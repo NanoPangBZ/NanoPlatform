@@ -4,3 +4,4 @@ other/
 *.DS_Store
 *.epro2
 __pycache__/
+/.simu_env/
