@@ -1,8 +1,10 @@
 """Run with Python 3 to build the desktop simulator libraries locally.
 
-Requires Git, CMake and GNU GCC (Windows: x86_64-posix-seh MinGW-w64).
-Set CMAKE_GENERATOR to override
-the default generator. Use .simu_env as CMAKE_PREFIX_PATH in simulator builds.
+Requires Git and CMake. Windows and Linux also require GNU GCC
+(Windows: x86_64-posix-seh MinGW-w64). macOS uses Apple Clang because
+SDL requires -fobjc-arc, which GNU GCC does not implement. Set
+CMAKE_GENERATOR to override the default generator. Use .simu_env as
+CMAKE_PREFIX_PATH in simulator builds.
 """
 
 import os
@@ -36,27 +38,64 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
+def probe(*args):
+    return subprocess.check_output(
+        args, input=b"", stderr=subprocess.STDOUT,
+        env={**os.environ, "LC_ALL": "C"},
+    ).decode(errors="replace").strip()
+
+
+def gnu_gcc_version(gcc):
+    try:
+        info = probe(gcc, "-v").splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        return None, []
+    version = next((line for line in info if line.startswith("gcc version ")), None)
+    return version, info
+
+
+def supports_objc_arc(clang):
+    result = subprocess.run(
+        [clang, "-fobjc-arc", "-x", "objective-c", "-c", "-", "-o", os.devnull],
+        input=b"int main(void){return 0;}\n",
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return result.returncode == 0
+
+
+def apple_clang():
+    clang = shutil.which("clang")
+    if not clang:
+        raise RuntimeError("Install Xcode or the Command Line Tools so clang is on PATH.")
+    clang = Path(clang).absolute().as_posix()
+    if not supports_objc_arc(clang):
+        raise RuntimeError(
+            "Apple Clang with -fobjc-arc is required on macOS. "
+            f"Found: {clang}"
+        )
+    print(f"{probe(clang, '--version').splitlines()[0]} [{clang}]")
+    return clang
+
+
 def check_environment():
-    gcc = shutil.which("gcc")
-    missing = [name for name in ("cmake", "gcc") if not shutil.which(name)]
-    if missing:
-        raise RuntimeError("Install and add to PATH: " + ", ".join(missing))
-
-    def probe(*args):
-        return subprocess.check_output(
-            args, input=b"", stderr=subprocess.STDOUT,
-            env={**os.environ, "LC_ALL": "C"},
-        ).decode(errors="replace").strip()
-
+    if not shutil.which("cmake"):
+        raise RuntimeError("Install and add to PATH: cmake")
     print(probe("cmake", "--version").splitlines()[0])
-    info = probe(gcc, "-v").splitlines()
-    version = next((s for s in info if s.startswith("gcc version ")), None)
+
+    if sys.platform == "darwin":
+        return apple_clang()
+
+    gcc = shutil.which("gcc")
+    if not gcc:
+        raise RuntimeError("Install and add to PATH: gcc")
+    gcc = Path(gcc).absolute().as_posix()
+    version, info = gnu_gcc_version(gcc)
     if not version:
         raise RuntimeError(f"GNU GCC required. Check PATH: {gcc}")
     print(f"{version} [{gcc}]")
     if os.name == "nt":
         target = probe(gcc, "-dumpmachine")
-        threads = next((s for s in info if s.startswith("Thread model:")), "unknown")
+        threads = next((line for line in info if line.startswith("Thread model:")), "unknown")
         macros = probe(gcc, "-dM", "-E", "-x", "c", "-").splitlines()
         seh = "#define __SEH__ 1" in macros
         if not (target.startswith("x86_64-") and "mingw" in target
@@ -65,7 +104,7 @@ def check_environment():
                 "Windows requires MinGW-w64 GCC x86_64-posix-seh. "
                 f"Detected {target}, {threads}, SEH={seh}. Check PATH."
             )
-    return Path(gcc).absolute().as_posix()
+    return gcc
 
 
 def installation_issue(repo, tag):
@@ -105,8 +144,16 @@ def installation_issue(repo, tag):
     return None
 
 
+def compiler_arguments(cc, objc=False):
+    arguments = [f"-DCMAKE_C_COMPILER={cc}"]
+    # FreeType and SDL_ttf are C projects. Only SDL enables Objective-C.
+    if sys.platform == "darwin" and objc:
+        arguments.append(f"-DCMAKE_OBJC_COMPILER={cc}")
+    return arguments
+
+
 def main():
-    gcc = check_environment()
+    cc = check_environment()
     sources = PREFIX / "src"
     sources.mkdir(parents=True, exist_ok=True)
     generator = []
@@ -115,6 +162,7 @@ def main():
         if name.startswith("Visual Studio"):
             raise RuntimeError("Choose a GCC-compatible CMAKE_GENERATOR such as Ninja.")
         generator = ["-G", name]
+    compiler_dir = "clang" if sys.platform == "darwin" else "gcc"
 
     for repo, tag, options in PACKAGES:
         name = repo.split("/")[-1] + "-" + tag
@@ -124,13 +172,13 @@ def main():
             continue
         source = sources / name
         # Keep compiler changes from resetting cached CMake install options.
-        build = PREFIX / "build" / "gcc" / name
+        build = PREFIX / "build" / compiler_dir / name
         print(f"Installing {name} ({issue})", flush=True)
         if not (source / ".git").is_dir():
             run("git", "clone", "--depth", "1", "--branch", tag,
                 f"https://github.com/{repo}.git", source)
         run("cmake", "-S", source, "-B", build, *generator,
-            f"-DCMAKE_C_COMPILER={gcc}",
+            *compiler_arguments(cc, objc=(repo == "libsdl-org/SDL")),
             "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON",
             "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=ON",
             "-DCMAKE_INSTALL_LIBDIR=lib", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
