@@ -13,6 +13,27 @@
   - 可模拟
   - 硬件多层抽象
 
+## 命令行构建
+
+双击 `build.bat` 进入交互菜单。指定 `--target` 后跳过菜单和退出等待，适合脚本或 CI。目标名取自包含非空 `target.mk` 的 `src/target/` 子目录。
+
+```bat
+build.bat --target develop
+build.bat --target develop --config debug --unit-test --full --ozone
+build.bat --target n32h787_learn --config release --dry-run
+```
+
+默认使用 Release 增量构建，不编译单元测试，也不生成 OZone 工程。`--full` 先清理所选目标，`--unit-test` 启用测试代码编译，`--ozone` 在构建成功后生成调试工程。`--dry-run` 仍检查环境，但只预览命令，不清理或编译。
+
+Linux 和 macOS 使用相同参数。以下命令分别演示增量构建和全量构建。
+
+`sh
+./build.sh --target develop --config release
+./build_mac.sh --target develop --config debug --full
+`
+
+Windows 可用 --distro 指定 WSL 发行版。各平台均可用 --help 查看参数，退出码为零表示成功。
+
 ## 一、开发计划
 
 ### 1.1、平台基础功能和基础验证硬件

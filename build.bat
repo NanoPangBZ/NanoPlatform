@@ -10,7 +10,7 @@ if not errorlevel 1 goto run_py
 
 echo [ERROR] Python 3 was not found.
 echo Install Python 3, then run build.bat again.
-pause
+if "%~1"=="" pause
 exit /b 1
 
 :run_python

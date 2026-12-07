@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from build_gui import add_build_options, validate_build_options
+
 
 def detect_language() -> str:
     """Use Chinese only when the host UI language is Chinese; otherwise English."""
@@ -67,7 +69,9 @@ def main() -> int:
     parser.add_argument("--language", choices=("auto", "en", "zh"), default="en")
     parser.add_argument("--distro", help="WSL distribution to use on Windows")
     parser.add_argument("--no-pause", action="store_true", help="do not wait for Enter before exiting")
+    add_build_options(parser)
     args = parser.parse_args()
+    validate_build_options(parser, args)
 
     language = detect_language() if args.language == "auto" else args.language
     configure_console(language)
@@ -87,9 +91,15 @@ def main() -> int:
             return result
 
         builder = repo / "script" / "build_gui.py"
-        return run_script(builder, common, repo)
+        options = []
+        if args.target:
+            options.extend(["--target", args.target, "--config", args.config or "release"])
+        for flag in ("unit_test", "full", "ozone", "dry_run"):
+            if getattr(args, flag):
+                options.append("--" + flag.replace("_", "-"))
+        return run_script(builder, common + options, repo)
     finally:
-        if not args.no_pause:
+        if not args.no_pause and not args.target:
             pause(language)
 
 

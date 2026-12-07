@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive terminal build selector for NanoPlatform."""
+"""Interactive and command-line builds for NanoPlatform."""
 
 from __future__ import annotations
 
@@ -272,13 +272,32 @@ def print_build_result(repo: Path, target: str, returncode: int) -> None:
         print(f"  {tr('Build log'):<12}: {build_log}")
 
 
+def add_build_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--target", help="build this target without prompts or exit pause")
+    parser.add_argument("--config", choices=("debug", "release"), help="requires --target (default: release)")
+    parser.add_argument("--unit-test", action="store_true", help="compile unit tests (requires --target)")
+    parser.add_argument("--full", action="store_true", help="clean the selected target first (requires --target)")
+    parser.add_argument("--ozone", action="store_true", help="generate an OZone project on success (requires --target)")
+    parser.add_argument("--dry-run", action="store_true", help="show commands without cleaning or building")
+
+
+def validate_build_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.target is not None:
+        targets = discover_targets(Path(__file__).resolve().parent.parent)
+        if args.target not in targets:
+            parser.error(f"unknown target {args.target!r}. Available: {', '.join(targets)}")
+    elif args.config or args.unit_test or args.full or args.ozone:
+        parser.error("--config, --unit-test, --full and --ozone require --target")
+
+
 def main() -> int:
     global LANGUAGE
     parser = argparse.ArgumentParser(description="Choose and build a NanoPlatform target")
     parser.add_argument("--distro", help="WSL distribution to use on Windows")
-    parser.add_argument("--dry-run", action="store_true", help="show the selected build command without executing it")
+    add_build_options(parser)
     parser.add_argument("--language", choices=("en", "zh"), default="en", help="interface language (default: en)")
     args = parser.parse_args()
+    validate_build_options(parser, args)
     LANGUAGE = args.language
 
     repo = Path(__file__).resolve().parent.parent
@@ -291,13 +310,20 @@ def main() -> int:
         optimizations = optimization_options()
         build_modes = build_mode_options()
         ozone_choices = ozone_options()
-        target = targets[choose(tr("Build target"), targets)]
-        optimization_index = choose(tr("Optimization"), [item[0] for item in optimizations], default_index=1)
+        if args.target:
+            target = args.target
+            optimization_index = 0 if args.config == "debug" else 1
+            unit_test = args.unit_test
+            build_mode_index = int(args.full)
+            ozone_index = int(args.ozone)
+        else:
+            target = targets[choose(tr("Build target"), targets)]
+            optimization_index = choose(tr("Optimization"), [item[0] for item in optimizations], default_index=1)
+            unit_test = choose_yes_no(tr("Compile unit tests?"), default=False)
+            build_mode_index = choose(tr("Build mode"), [item[0] for item in build_modes])
+            ozone_index = choose(tr("OZone project"), [item[0] for item in ozone_choices])
         optimization_label, debug = optimizations[optimization_index]
-        unit_test = choose_yes_no(tr("Compile unit tests?"), default=False)
-        build_mode_index = choose(tr("Build mode"), [item[0] for item in build_modes], default_index=0)
         build_mode_label, full_build = build_modes[build_mode_index]
-        ozone_index = choose(tr("OZone project"), [item[0] for item in ozone_choices], default_index=0)
         ozone_label, generate_ozone = ozone_choices[ozone_index]
         command = make_command(repo, target, debug, unit_test, args.distro)
         clean_command = make_command(repo, target, debug, unit_test, args.distro, clean=True) if full_build else None
