@@ -132,8 +132,11 @@ SECTIONS
 
 		. = ALIGN(4);
 		_eccmram = .;      /* create a global symbol at ccmram end */
+	} >TCMSRAM AT>FLASH
 
-		/* 下方为不需要启动文件拷贝/初始化的段 */
+	.ccmram_noinit :
+	{
+		. = ALIGN(4);
 
 		/* nano_net底层stack段 */
 		*(.nano_net_ll_stack_buff)
@@ -141,7 +144,9 @@ SECTIONS
 		/* 快速bss段 */
 		*(.fast_bss)
 
-	} >TCMSRAM AT>FLASH
+		. = ALIGN(4);
+
+	} >TCMSRAM
 
 	/* Uninitialized data section */
 	. = ALIGN(4);

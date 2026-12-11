@@ -44,6 +44,10 @@ defined in linker script */
 .word  _si_fast_text
 .word  _s_fast_text
 .word  _e_fast_text
+/* .ccmram load/run addresses. defined in linker script */
+.word  _siccmram
+.word  _sccmram
+.word  _eccmram
 /* start address for the .bss section. defined in linker script */
 .word  _sbss
 /* end address for the .bss section. defined in linker script */
@@ -98,6 +102,29 @@ LoopCopyFastTextInit:
   adds r4, r0, r3
   cmp r4, r1
   bcc CopyFastTextInit
+
+/* Enable TCMSRAM clock before accessing CCM/TCM (RCU_AHB1EN bit20) */
+  ldr r0, =0x40023830
+  ldr r1, [r0]
+  orr r1, r1, #(1 << 20)
+  str r1, [r0]
+
+/* Copy the .ccmram segment from flash to TCMSRAM */
+  ldr r0, =_sccmram
+  ldr r1, =_eccmram
+  ldr r2, =_siccmram
+  movs r3, #0
+  b LoopCopyCcmramInit
+
+CopyCcmramInit:
+  ldr r4, [r2, r3]
+  str r4, [r0, r3]
+  adds r3, r3, #4
+
+LoopCopyCcmramInit:
+  adds r4, r0, r3
+  cmp r4, r1
+  bcc CopyCcmramInit
 
 /* Zero fill the bss segment. */
   ldr r2, =_sbss
