@@ -30,6 +30,7 @@ TARGET_CFLAGS += $(ARCH_CFLAGS)
 # 加入目标私有的头文件搜索路径、源文件
 TARGET_INC_DIRS += -I$(TARGET_DIR)cfg
 TARGET_SRCS += $(TARGET_DIR)src/target_main.c
+TARGET_SRCS += $(TARGET_DIR)/cfg/startup_gd32f407_427.s
 TARGET_CFLAGS += -DGD32F427
 
 # OZone/J-Link debug configuration. Keep this explicit when the target name
@@ -39,4 +40,4 @@ OZONE_SVD := $(InstallDir)/Config/CPU/Cortex-M4F.svd
 
 # 链接器选项
 LDFLAGS += $(ARCH_LDFLAGS)
-LDFLAGS += -T$(TARGET_DIR)target.ld
+LDFLAGS += -T$(TARGET_DIR)/cfg/target.ld

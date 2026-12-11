@@ -20,6 +20,3 @@ ARCH_IMPL_CFLAGS += -mcpu=cortex-m4 -mthumb
 #链接器附加选项
 ARCH_IMPL_LDFLAGS += -mcpu=cortex-m4 -mthumb
 ARCH_IMPL_LDFLAGS += --specs=nosys.specs
-
-#启动文件
-ARCH_IMPL_SRCS += $(ARCH_DIR)startup_gd32f407_427.s
