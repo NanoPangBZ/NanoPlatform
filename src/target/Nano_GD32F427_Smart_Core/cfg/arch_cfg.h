@@ -17,23 +17,23 @@
 //arch uart 配置 - arch_uart
 #define ARCH_UART_MAP_TABLE {\
         {\
-            .uart_periph = USART0,\
-            .uart_irqn = USART0_IRQn,\
-            .uart_rcu = RCU_USART0,\
-            .dma_periph = DMA1,\
+            .uart_periph = USART1,\
+            .uart_irqn = USART1_IRQn,\
+            .uart_rcu = RCU_USART1,\
+            .dma_periph = DMA0,\
             .dma_priority = DMA_PRIORITY_HIGH,\
             .tx_dma_subperiph = DMA_SUBPERI4,\
-            .tx_dma_channel = DMA_CH7,\
+            .tx_dma_channel = DMA_CH6,\
             .uart_tx_pin = {\
-                .port_rcu = RCU_GPIOB,\
-                .port = GPIOB,\
-                .pin = GPIO_PIN_6,\
+                .port_rcu = RCU_GPIOA,\
+                .port = GPIOA,\
+                .pin = GPIO_PIN_2,\
                 .af = GPIO_AF_7\
             },\
             .uart_rx_pin = {\
-                .port_rcu = RCU_GPIOB,\
-                .port = GPIOB,\
-                .pin = GPIO_PIN_7,\
+                .port_rcu = RCU_GPIOA,\
+                .port = GPIOA,\
+                .pin = GPIO_PIN_3,\
                 .af = GPIO_AF_7\
             }\
         }\
