@@ -5,3 +5,7 @@ other/
 *.epro2
 __pycache__/
 /.simu_env/
+
+# Local datasets, labels, backups, model weights and training reports.
+/datasets/
+/models/

@@ -1,0 +1,2 @@
+dxcam>=0.3.0,<0.4
+opencv-python>=4.10,<5

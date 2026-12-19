@@ -16,7 +16,7 @@ Windows 上位机获取指定屏幕区域的连续图像，完成预处理后，
 
 ## 当前状态
 
-当前处于项目规划和基础硬件 bring-up 阶段，验证硬件为 [Nano_GD32F427_Smart_Core](../../hd_layout/Nano_GD32F427_Smart_Core/Nano_GD32F427_Smart_Core.eprj2)。本目录已建立四个开发子目录，尚未实现完整的采集、训练、验证与设备端闭环。
+当前处于项目规划和基础硬件 bring-up 阶段，验证硬件为 [Nano_GD32F427_Smart_Core](../../hd_layout/Nano_GD32F427_Smart_Core/Nano_GD32F427_Smart_Core.eprj2)。本目录已建立四个开发子目录，并提供 [Windows 屏幕采集、片段清理与背景位移标注工具](data_collection/README.md)，尚未实现完整的采集、训练、验证与设备端闭环。
 
 以下内容仍需通过需求定义和实验确定：
 
@@ -65,6 +65,8 @@ NanoSteady/
 
 负责数据集划分、预处理、模型训练、离线评估、量化和模型导出。记录训练配置、数据集版本、预处理参数及模型版本，使实验可复现。
 
+当前提供双帧背景位移模型 V1 的合成预训练、真实帧对微调、基线评估和浮点模型导出，命令见 [training/README.md](training/README.md)。端侧量化与部署尚未完成。
+
 数据集应按采集会话或场景划分训练集、验证集与测试集，避免相邻帧分散到不同集合而导致评估偏高。
 
 ### host_validation
@@ -103,4 +105,6 @@ NanoSteady/
 
 NanoPlatform 提供通用的嵌入式开发框架与硬件支持；NanoSteady 是基于该平台开展的具体应用实验。项目中验证成熟且具备通用性的能力，可逐步沉淀回平台。
 
-仓库整体介绍与现有构建入口见 [NanoPlatform README](../../README.md)。本项目尚无独立运行或训练命令，待对应工具实现后补充。
+本目录只保留工具代码和文档。数据集、标签、回收备份、校准配置位于仓库根目录 `datasets/NanoSteady/`；模型权重、训练日志、导出模型与评估报告位于根目录 `models/NanoSteady/`。两个根目录均由仓库 `.gitignore` 忽略，不参与提交。历史训练代码快照保存在模型目录中，供复现参考，不改写其原始内容。
+
+仓库整体介绍与现有构建入口见 [NanoPlatform README](../../README.md)。屏幕采集与标注见 [data_collection](data_collection/README.md)，训练与离线推理见 [training](training/README.md)。
