@@ -35,12 +35,26 @@
 /* This file refers the CMSIS standard, some adjustments are made according to GigaDevice chips */
 
 #include "gd32f4xx.h"
+#include "arch_cfg.h"
 
 /* system frequency define */
 #define __IRC16M          (IRC16M_VALUE)            /* internal 16 MHz RC oscillator frequency */
 #define __HXTAL           (HXTAL_VALUE)             /* high speed crystal oscillator frequency */
 #define __SYS_OSC_CLK     (__IRC16M)                /* main oscillator frequency */
 
+/* An explicit target clock takes precedence over the legacy SDK selection.
+ * Targets without ARCH_SYSTEM_CLOCK_HZ keep their existing clock profile.
+ */
+#if defined(ARCH_SYSTEM_CLOCK_HZ)
+#if HXTAL_VALUE != 25000000U
+#error "Target clock profiles currently require a 25 MHz HXTAL"
+#endif
+#if ARCH_SYSTEM_CLOCK_HZ == 200000000U
+#define __SYSTEM_CLOCK_200M_PLL_25M_HXTAL (200000000U)
+#else
+#error "Unsupported ARCH_SYSTEM_CLOCK_HZ for GD32F4xx"
+#endif
+#else
 /* select a system clock by uncommenting the following line */
 //#define __SYSTEM_CLOCK_IRC16M                   (uint32_t)(__IRC16M)
 //#define __SYSTEM_CLOCK_HXTAL                    (uint32_t)(__HXTAL)
@@ -63,6 +77,7 @@
 //#define __SYSTEM_CLOCK_240M_PLL_IRC16M          (uint32_t)(240000000)
 //#define __SYSTEM_CLOCK_240M_PLL_8M_HXTAL        (uint32_t)(240000000)
 #define __SYSTEM_CLOCK_240M_PLL_25M_HXTAL       (uint32_t)(240000000)
+#endif /* ARCH_SYSTEM_CLOCK_HZ */
 
 #define RCU_MODIFY(__delay)     do{                                     \
                                     volatile uint32_t i;                \

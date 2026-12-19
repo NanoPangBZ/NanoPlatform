@@ -31,11 +31,11 @@ TARGET_CFLAGS += $(ARCH_CFLAGS)
 TARGET_INC_DIRS += -I$(TARGET_DIR)cfg
 TARGET_SRCS += $(TARGET_DIR)src/target_main.c
 TARGET_SRCS += $(TARGET_DIR)/cfg/startup_gd32f407_427.s
-TARGET_CFLAGS += -DGD32F427
+TARGET_CFLAGS += -DGD32F427 -DHXTAL_VALUE=25000000U
 
 # OZone/J-Link debug configuration. Keep this explicit when the target name
 # does not identify the exact MCU.
-OZONE_DEVICE := GD32F427VKT6
+OZONE_DEVICE := GD32F427VET6
 OZONE_SVD := $(InstallDir)/Config/CPU/Cortex-M4F.svd
 
 # 链接器选项

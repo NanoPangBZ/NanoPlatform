@@ -16,7 +16,7 @@ MEMORY
 	SRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 192K    /* SRAM0-SRAM2 192k */
 	BKPSRAM (xrw)   : ORIGIN = 0x40024000, LENGTH = 4K      /* gd32f4xx 备份 SRAM 4KB */
 	TCMSRAM (xrw)   : ORIGIN = 0x10000000, LENGTH = 64K     /* gd32f4xx TCMSRAM */
-	FLASH (rx)      : ORIGIN = 0x08000000, LENGTH = 3072K
+	FLASH (rx)      : ORIGIN = 0x08000000, LENGTH = 512K    /* GD32F427VET6 */
 }
 
 /* 定义最后链接生成的可执行文件的段 */

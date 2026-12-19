@@ -1,11 +1,25 @@
 #pragma once
 
+/* X1 = 25 MHz; main PLL /25 *400 /2 = 200 MHz.
+ * AHB = 200 MHz, APB1 = 50 MHz, APB2 = 100 MHz.
+ * Consumed by the GD32 CMSIS system-clock selection.
+ */
+#define ARCH_SYSTEM_CLOCK_HZ (200000000U)
+
+/* Main PLLQ is 400/9 MHz at this system clock, so CK48M uses PLLSAIP.
+ * PLLSAI shares HXTAL / PLLPSC: 25 MHz /25 *192 /4 = 48 MHz.
+ * R output is unused; configure a legal divider without enabling a consumer.
+ */
+#define ARCH_CK48M_PLLSAI_N 192U
+#define ARCH_CK48M_PLLSAI_P 4U
+#define ARCH_CK48M_PLLSAI_R 2U
+
 /********************************************************************************************************************************************************************/
 //arch gpio 配置 - arch_gpio
 
 #define ARCH_GPIO_PIN_MAP_TABLE \
     {\
-        /* PIN 0 */\
+        /* PIN 0: LED1, PD10, active high */\
         {\
             .rcu = RCU_GPIOD,\
             .gpio_periph = GPIOD,\
@@ -14,7 +28,7 @@
     }
 
 /********************************************************************************************************************************************************************/
-//arch uart 配置 - arch_uart
+//arch uart 配置 - arch_uart (DBG_PORT: PA2 TX / PA3 RX, USART1 AF7)
 #define ARCH_UART_MAP_TABLE {\
         {\
             .uart_periph = USART1,\
@@ -39,31 +53,4 @@
         }\
     }
 
-/********************************************************************************************************************************************************************/
-//arch one wire 配置 - arch_one_wire (WS2812, TIMER0 CH0 + DMA1 CH5)
-#define ARCH_ONE_WIRE_MAP_TABLE \
-    {\
-        {\
-            .timer_rcu = RCU_TIMER0,\
-            .timer_periph = TIMER0,\
-            .timer_channel = TIMER_CH_0,\
-            .timer_channel_pin_map = {\
-                .gpio_periph = GPIOA,\
-                .gpio_pin = GPIO_PIN_8,\
-                .gpio_af = GPIO_AF_1,\
-                .gpio_rcu = RCU_GPIOA,\
-            },\
-            .timer_clk_prescaler = RCU_TIMER_PSC_MUL4,\
-            .timer_prescaler = 199,\
-            .timer_period = 124,\
-            .timer_repetition_counter = 0,\
-            .bit0_pulse = 29,\
-            .bit1_pulse = 58,\
-            .stop_pulse_count = 50,\
-            .dma_periph = DMA1,\
-            .dma_rcu = RCU_DMA1,\
-            .dma_channel = DMA_CH5,\
-            .dma_subperiph = DMA_SUBPERI6,\
-            .dma_priority = DMA_PRIORITY_ULTRA_HIGH,\
-        }\
-    }
+/* PA8 未连接外设，不定义 ARCH_ONE_WIRE_MAP_TABLE。 */
