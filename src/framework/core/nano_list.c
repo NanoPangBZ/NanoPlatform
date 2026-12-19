@@ -42,8 +42,19 @@ list_handle_t list_create(uint32_t element_size)
 
 void list_destroy(list_handle_t list)
 {
-    //需要连同元素的内存一并释放
-    (void)list;
+    if( list == NULL ) return;
+
+    // 连同元素和节点的内存一并释放
+    list_element_node_t* node = list->head;
+    while( node != NULL )
+    {
+        list_element_node_t* next_node = node->next_node;
+        nano_heap_free( node->element );
+        nano_heap_free( node );
+        node = next_node;
+    }
+
+    nano_heap_free( list );
 }
 
 int32_t list_iterator_reset(list_handle_t list)
@@ -80,6 +91,7 @@ list_element_t list_add_element(list_handle_t list,list_element_t element)
     list_element_node_t* new_node = (list_element_node_t*)nano_heap_malloc( sizeof(list_element_node_t) , NANO_HEAP_ATTR_DEFAULT );
     if( !new_node )
     {
+        nano_heap_free( new_element );
         return NULL;
     }
 
@@ -107,10 +119,40 @@ list_element_t list_add_element(list_handle_t list,list_element_t element)
     return new_element;
 }
 
-int32_t list_remove_element(list_handle_t list,list_element_t list_element_t)
+int32_t list_remove_element(list_handle_t list,list_element_t element)
 {
-    (void)list;
-    (void)list_element_t;
+    if( list == NULL || element == NULL ) return -1;
+
+    list_element_node_t* previous_node = NULL;
+    list_element_node_t* node = list->head;
+    while( node != NULL )
+    {
+        if( node->element == element )
+        {
+            if( previous_node == NULL )
+            {
+                list->head = node->next_node;
+            }
+            else
+            {
+                previous_node->next_node = node->next_node;
+            }
+
+            if( list->iterator.node == node )
+            {
+                list->iterator.node = node->next_node;
+            }
+
+            list->length--;
+            nano_heap_free( node->element );
+            nano_heap_free( node );
+            return 0;
+        }
+
+        previous_node = node;
+        node = node->next_node;
+    }
+
     return -1;
 }
 
