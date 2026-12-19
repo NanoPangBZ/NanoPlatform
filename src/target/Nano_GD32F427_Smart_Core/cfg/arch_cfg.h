@@ -14,6 +14,14 @@
 #define ARCH_CK48M_PLLSAI_P 4U
 #define ARCH_CK48M_PLLSAI_R 2U
 
+/* USB1: embedded USBFS PHY, no PA9 VBUS sensing and no PA10 ID input. */
+#define ARCH_USB_MAP_TABLE { \
+    { .controller = USBFS_BASE, .gpio_rcu = RCU_GPIOA, .gpio_port = GPIOA, \
+      .dm_pin = GPIO_PIN_11, .dp_pin = GPIO_PIN_12, .af = GPIO_AF_10, \
+      .irqn = USBFS_IRQn, .irq_priority = 6, \
+      .clock_source = ARCH_USB_CLOCK_PLLSAIP, .vbus_sensing = false } \
+}
+
 /********************************************************************************************************************************************************************/
 //arch gpio 配置 - arch_gpio
 

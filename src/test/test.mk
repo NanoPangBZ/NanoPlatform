@@ -1,5 +1,8 @@
 TEST_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
+# Optional board-specific tests, kept out of the production source list.
+-include $(TARGET_DIR)/test.mk
+
 #测试源文件
 # TEST_SRCS += $(TEST_DIR)nano_polling_pool_test.c
 # TEST_SRCS += $(TEST_DIR)gd32f4xx_gpio_write_test.c

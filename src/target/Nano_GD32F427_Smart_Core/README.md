@@ -48,8 +48,30 @@ PA8 未连接灯条，因此本目标不定义 `BSP_RGB_LIGHT_BAR_MAP_TABLE` 或
 `ARCH_ONE_WIRE_MAP_TABLE`。其它板载器件尚未接入的，不添加无消费者的配置表。
 
 USB1 的 D−/D+ 分别连接 PA11/PA12；PA9（VBUS 检测）、PA10（ID）未连接，
-后续 USBFS 驱动需固定 device mode 并关闭 VBUS 引脚检测。R13 的 `1.5kΩ/NC`
+USBFS 驱动已配置为固定 device mode 并关闭 VBUS 引脚检测。R13 的 `1.5kΩ/NC`
 表示 D+ 外部上拉选装；实际装配仍需与默认内部上拉方案核对。
+
+GD32 平台构建清单已登记 USB device 库。`arch_cfg.h` 的 `ARCH_USB_MAP_TABLE`
+与 `bsp_cfg.h` 的 `BSP_USB_HID_MAP_TABLE` 共同启用 USB HID；设备 map 不需要 enabled 字段。
+当前目标已配置键盘+鼠标设备 `default`，BSP 初始化时自动连接主机，普通固件无需应用 open 即可枚举。
+open/close 只获取和释放句柄，不启停 USB；BSP 反初始化时才断开设备。
+缺少任意一层 USB map 时使用公共空实现。实现和移植说明见 `src/bsp/usb/GD32F427/README.md`。
+手柄动作仍预留。
+
+## HelloWorld HID 测试
+
+测试源文件在目标自己的 `test.mk` 中指定，仅由 `UNIT_TEST=1` 构建加载。
+此时 `cfg/target_cfg.h` 的 `TARGET_USB_HID_HELLO_TEST_ENABLE=1` 会注册板级测试，普通固件不包含它。
+BSP 完成自动初始化后，测试获取 `default` 句柄，
+测试应用使用显式物理键位序列输出 `HelloWorld!`，不发送换行或回车。
+H、W 和 ! 分别由 Shift+H、Shift+W 和 Shift+1 表达，采用 US 键盘布局；BSP 不解释字符。
+应用轮询中每个字符间隔 100 ms，最后一个字符到下一轮首字符间隔 500 ms，不阻塞等待。
+缺少 USB map 或初始化失败时 `open()` 返回 NULL，不会创建发送任务。未就绪时 BSP 忽略输入，测试继续循环。
+关闭此测试将 `TARGET_USB_HID_HELLO_TEST_ENABLE` 改为 0，或使用普通构建。
+
+```powershell
+python script/build.py --target Nano_GD32F427_Smart_Core --config debug --unit-test --ozone --no-pause
+```
 
 ## 构建
 

@@ -1,5 +1,15 @@
 #pragma once
 
+/* USB HID 设备配置 */
+#define BSP_USB_HID_MAP_TABLE { \
+    { .name = "default", .arch_usb_port = 0, \
+      .keyboard_enabled = true, .mouse_enabled = true, \
+      .vid = 0x1003, .pid = 0x1212, .bcd_device = 0x0100, \
+      .manufacturer = "NanoPlatform", .product = "Nano USB Keyboard Mouse", \
+      .serial = "SmartCore-001", .report_interval_ms = 1, \
+      .max_power_ma = 100, .self_powered = false, .queue_capacity = 32 } \
+}
+
 
 /* led映射表 */
 #define BSP_LED_MAP_TABLE {\

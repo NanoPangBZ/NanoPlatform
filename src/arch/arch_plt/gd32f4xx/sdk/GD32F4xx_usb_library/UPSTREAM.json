@@ -1,0 +1,79 @@
+{
+  "repository": "https://github.com/GigaDevice-GD32-MCU/GD32F4xx_Firmware_Library",
+  "commit": "10d02f4c8a7e1d79da8b2a9ad67b534f187ec936",
+  "version": "V3.3.3 (2026-02-05)",
+  "files": [
+    {
+      "path": "device/core/Include/usbd_core.h",
+      "upstream_sha256": "3d80581920cc9d8c1ceaced135099de1ee03de2c48a3f49b9c86dea8c5e0727a"
+    },
+    {
+      "path": "device/core/Include/usbd_enum.h",
+      "upstream_sha256": "c4547c08496dd06c3bcfbd0ec27ff636f7a4022f7875c577466e93dc110681e8"
+    },
+    {
+      "path": "device/core/Include/usbd_transc.h",
+      "upstream_sha256": "c0727a1c15f950da6f734063f39313d19f0216f0cbb55d09eb61377ae5379b85"
+    },
+    {
+      "path": "device/core/Source/usbd_core.c",
+      "upstream_sha256": "5d2ddf60c8d49c283ccad1746fe68b5fd04aafb63c84123366c4d5fbf0025f00"
+    },
+    {
+      "path": "device/core/Source/usbd_enum.c",
+      "upstream_sha256": "8a24b738c1074cab121de0915f4c7924dd47f2f04c9553c20a6c9e8d84641605"
+    },
+    {
+      "path": "device/core/Source/usbd_transc.c",
+      "upstream_sha256": "481bbf8f203669e3f8d11905930c4997b0e56a84d3dfa1c1a6d4442a43c72cba"
+    },
+    {
+      "path": "driver/Include/drv_usb_core.h",
+      "upstream_sha256": "8a8908971927152b8d2e8c4189d79ed39ea96043474ab352d422ff3ae162b98e"
+    },
+    {
+      "path": "driver/Include/drv_usb_dev.h",
+      "upstream_sha256": "98a02010ac3f6fe7ea5aa8cc8db2d4bde8da5edecab780abf2a850346a27bbf0"
+    },
+    {
+      "path": "driver/Include/drv_usb_host.h",
+      "upstream_sha256": "80a3b3eb5ce56e661e9adb034f843a702600cf6d979296f91244aacd9a1a3f18"
+    },
+    {
+      "path": "driver/Include/drv_usb_hw.h",
+      "upstream_sha256": "34bba0afbf2938c12430b22ad38c0ea13efe5d2917245778d9685f10ed5651cb"
+    },
+    {
+      "path": "driver/Include/drv_usb_regs.h",
+      "upstream_sha256": "a8aff1ad485d2326592f40bf914399ac57e2f74c17f435a1ddf5c647d53eadc3"
+    },
+    {
+      "path": "driver/Include/drv_usbd_int.h",
+      "upstream_sha256": "9dd6cb752e1e86b5e81a1c7b39f03b3d59049d322dca08fbb93607064160844b"
+    },
+    {
+      "path": "driver/Include/drv_usbh_int.h",
+      "upstream_sha256": "5b81f7a2a9a05edd5e4714dc7be56365dd89b276185104930ba7e9b1c31e95d6"
+    },
+    {
+      "path": "driver/Source/drv_usb_core.c",
+      "upstream_sha256": "140d31b530ee67db696d3809252803d5d73282bf18576d86d11b024890acc020"
+    },
+    {
+      "path": "driver/Source/drv_usb_dev.c",
+      "upstream_sha256": "19d150bad947163df811945d85dfc92b2bba473b15f0af51f74b5168b5dd4722"
+    },
+    {
+      "path": "driver/Source/drv_usbd_int.c",
+      "upstream_sha256": "f99b3a3185748dda399fb8fbb771377e666d11768ea5b576d935e01ccf5ce718"
+    },
+    {
+      "path": "ustd/class/hid/usb_hid.h",
+      "upstream_sha256": "0b4197476a76d92851661255297172618b5431e3aac6e41a2b3be270139560b6"
+    },
+    {
+      "path": "ustd/common/usb_ch9_std.h",
+      "upstream_sha256": "8a0e3662910c7387a9cd48dc1cd5f48964e69cda7b3ad87f33a7ba43d4a074a8"
+    }
+  ]
+}
