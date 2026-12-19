@@ -39,7 +39,7 @@ void enter_nano_framework( void )
     /* 初始化堆 */
     nano_heap_init();
 
-    ENTER_CRITICAL();
+    nano_framework_enter_critical();
 
     /* 注册系统tick中断处理函数 */
     arch_set_systick_handler(nano_framework_core_tick_handler);
@@ -50,9 +50,29 @@ void enter_nano_framework( void )
     nano_function_gruop_call(NANO_FUNCTION_GRUOP_SERVICE_INIT,NULL);
     nano_function_gruop_call(NANO_FUNCTION_GRUOP_APP_INIT,NULL);
 
-    EXIT_CRITICAL();
+    nano_framework_exit_critical();
 
     nano_core_sched_start();
+}
+
+void nano_framework_enter_critical( void )
+{
+
+}
+
+void nano_framework_exit_critical( void )
+{
+
+}
+
+void nano_framework_enter_critical_from_isr( void )
+{
+
+}
+
+void nano_framework_exit_critical_from_isr( void )
+{
+
 }
 
 uint32_t nano_framework_time_ms(void)

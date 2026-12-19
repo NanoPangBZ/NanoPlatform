@@ -35,6 +35,14 @@ extern "C" {
 void enter_nano_framework( void );
 
 /**
+ * @brief 临界区控制
+*/
+void nano_framework_enter_critical( void );
+void nano_framework_exit_critical( void );
+void nano_framework_enter_critical_from_isr( void );
+void nano_framework_exit_critical_from_isr( void );
+
+/**
  * @brief 获取系统运行的毫秒数
  * @return 系统运行的毫秒数
 */

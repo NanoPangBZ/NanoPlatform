@@ -1,5 +1,6 @@
 #include "../nano_heap.h"
 #include "framework_cfg.h"
+#include "framework/nano_framework_core.h"
 #include <stddef.h>
 
 // 堆描述结构体
@@ -63,8 +64,7 @@ void* nano_heap_malloc(uint32_t size,nano_heap_attr_t attr)
 {
     (void)attr;
 
-    ENTER_CRITICAL();
-    (void)attr;
+    nano_framework_enter_critical();
 
 #if defined(NANO_FAST_ACCESS_HEAP_ENABLE) && NANO_FAST_ACCESS_HEAP_ENABLE
     if( attr & NANO_HEAP_ATTR_FAST_ACCESS )
@@ -74,12 +74,12 @@ void* nano_heap_malloc(uint32_t size,nano_heap_attr_t attr)
         {
             void* ptr = fast_access_heap.heap_mem + fast_access_heap.heap_used;
             fast_access_heap.heap_used += (size + fast_access_heap.align_size - 1) & ~(fast_access_heap.align_size - 1); // 对齐
-            EXIT_CRITICAL();
+            nano_framework_exit_critical();
             return ptr;
         }
         else
         {
-            EXIT_CRITICAL();
+            nano_framework_exit_critical();
             return NULL;
         }
     }
@@ -93,12 +93,12 @@ void* nano_heap_malloc(uint32_t size,nano_heap_attr_t attr)
         {
             void* ptr = big_blocks_heap.heap_mem + big_blocks_heap.heap_used;
             big_blocks_heap.heap_used += (size + big_blocks_heap.align_size - 1) & ~(big_blocks_heap.align_size - 1); // 对齐
-            EXIT_CRITICAL();
+            nano_framework_exit_critical();
             return ptr;
         }
         else
         {
-            EXIT_CRITICAL();
+            nano_framework_exit_critical();
             return NULL;
         }
     }
@@ -109,11 +109,11 @@ void* nano_heap_malloc(uint32_t size,nano_heap_attr_t attr)
     {
         void* ptr = default_heap.heap_mem + default_heap.heap_used;
         default_heap.heap_used += (size + default_heap.align_size - 1) & ~(default_heap.align_size - 1); // 对齐
-        EXIT_CRITICAL();
+        nano_framework_exit_critical();
         return ptr;
     }
 
-    EXIT_CRITICAL();
+    nano_framework_exit_critical();
 
     return NULL;
 }
