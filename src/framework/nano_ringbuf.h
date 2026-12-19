@@ -30,6 +30,7 @@ void nano_ringbuf_destroy(nano_ringbuf_handle_t ringbuf);
  * @return 实际写入长度，参数错误返回-1
  */
 int nano_ringbuf_write(nano_ringbuf_handle_t ringbuf, const uint8_t* data, uint32_t size);
+int nano_ringbuf_write_from_isr(nano_ringbuf_handle_t ringbuf, const uint8_t* data, uint32_t size);
 
 /**
  * @brief 从环形缓冲区读取数据（可部分读取）
@@ -39,7 +40,7 @@ int nano_ringbuf_write(nano_ringbuf_handle_t ringbuf, const uint8_t* data, uint3
  * @return 实际读取长度，参数错误返回-1
  */
 int nano_ringbuf_read(nano_ringbuf_handle_t ringbuf, uint8_t* data, uint32_t size);
-
+int nano_ringbuf_read_from_isr(nano_ringbuf_handle_t ringbuf, uint8_t* data, uint32_t size);
 /**
  * @brief 判断缓冲区是否为空
  * @param ringbuf 缓冲区句柄
