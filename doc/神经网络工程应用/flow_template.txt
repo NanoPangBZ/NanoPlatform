@@ -1,0 +1,403 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>鼠标光流 CNN · 交互图解</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#122e3b;font:15px/1.7 "Microsoft YaHei",sans-serif}main,header>div{max-width:1176px;margin:auto;padding:0 24px}header{background:#102d39;color:#fff}header>div,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:56px;font-size:13px;letter-spacing:1px}header b:before{content:"";display:inline-block;background:#5cdec7;width:12px;height:12px;transform:rotate(45deg);margin-right:14px}small,.muted{color:#516b78}h1{font-size:clamp(25px,3vw,36px);margin:22px 0 0;letter-spacing:-1px}h2{font-size:21px;margin:0}p{margin:5px 0 12px}button,select{font:inherit;font-size:14px;padding:7px 14px;color:inherit;border:1px solid #cddad9;background:white;border-radius:7px;cursor:pointer}button:hover,select:hover{border-color:#008578;background:#e3f7f2}button:disabled{opacity:.4;cursor:default}.primary,button.on{background:#007a6d;color:white;border-color:#007a6d}.primary:hover{background:#02564e}.panel{background:white;border:1px solid #dce4e2;border-radius:14px;padding:20px 23px;margin:16px 0}.stage{background:#102d39;color:white;border:none}.stage small{color:#b2cdd1}.tag{font:600 12px/1.5 Consolas,monospace;color:#007a6d;letter-spacing:1px}.stage .tag{color:#6ce2c6}.graph{overflow:auto}#net{display:block;width:100%;min-width:765px;cursor:pointer}canvas{max-width:100%}.bar{justify-content:flex-start}.stage .bar{border-top:1px solid #30505c;padding-top:14px}input{accent-color:#008878;cursor:pointer}.stage input{accent-color:#64dfc5;flex:1;min-width:120px}.stage button,.stage select{background:#224653;color:white;border-color:#44606a}.stage .primary{background:#64dfc5;color:#12343b;min-width:90px}.stage option{color:white}.grid{display:grid;grid-template-columns:1.08fr 1fr;gap:26px;margin-top:15px}.stage .bar button:hover{border-color:white}#viz{display:block;width:100%;background:#eff5f4;border-radius:9px}code,output,.num{font:14px/1.7 Consolas,monospace}code{display:block;padding:12px;background:#edf6f4;border-left:3px solid #008678;white-space:pre-wrap;overflow-wrap:anywhere}.nav{display:flex;gap:5px;flex-wrap:wrap}.nav button{padding:5px 11px}#detail{font-size:14px}#detail strong{color:#00756a}.line{height:1px;background:#dfe7e7;margin:15px 0}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}label{display:flex;align-items:center;gap:7px;font-size:14px}output{min-width:25px;font-weight:bold;color:#00786c}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.metrics div{background:#f1f6f5;padding:13px;border-radius:8px}.num{display:block;font-size:19px}summary{cursor:pointer;font-weight:bold}footer{padding:15px 0 40px;color:#52707c;font-size:13px}a{color:inherit}#calc{margin-top:10px}#caption{font-size:13px}#mode{color:#71e5c7}#patch{width:100%;display:block}.hint{font-size:13px;color:#59717a;margin-top:7px} @media(max-width:800px){.grid{grid-template-columns:1fr;gap:14px}.panel{padding:14px}main{padding:0 10px}.metrics{grid-template-columns:1fr 1fr}.num{font-size:16px}header span{display:none}.stage .bar{gap:6px}button{padding:6px 9px}.stage input{flex-basis:100%}}
+</style>
+<header><div><b>神经网络工程应用手册</b><a href="#conv-guide">输入到 Conv1 + ReLU ↓</a></div></header>
+<main><div class="row"><h1>鼠标怎样从两帧图像估计位移？</h1></div>
+<p class="muted">跟随一次前向计算，再从损失沿原路追踪梯度。所有数值由浏览器本地计算，使用未训练的示例权重。</p>
+<section class="panel stage"><div class="row"><b id="mode"></b><small>点击任一层跳转　·　8,842 个参数</small></div>
+<div class="graph"><canvas id="net" width="2160" height="384" aria-label="从输入到损失的网络结构与梯度传递动画"></canvas></div>
+<div class="bar"><button id="play" class="primary">暂停</button><button id="prev">上一步</button><button id="next">下一步</button><input id="seek" type="range" min="0" max="16" value="0" aria-label="计算进度"><small id="count"></small><select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select><button id="restart">重播</button></div></section>
+<section class="panel"><div class="row"><h2 id="title"></h2><div class="nav"><button id="fwd">正向计算</button><button id="rev">反向传播</button></div></div>
+<div class="grid"><div><canvas id="viz" width="1040" height="452"></canvas><div class="hint" id="caption"></div></div><div id="detail"></div></div>
+<div class="line"></div>
+<div class="row"><h2 id="neuronHeading">层内连接</h2><div class="controls"><label>观察单元<select id="unit"></select></label><button id="edgepage">下一组输入</button><button id="flip">看反向</button></div></div>
+<p class="hint" id="unitHint"></p>
+<div style="overflow:auto"><canvas id="neurons" width="2000" height="700" style="display:block;width:100%;min-width:850px;cursor:pointer" aria-label="输入节点、加权连接、求和与激活单元，点击输入或输出节点查看细节"></canvas></div>
+<div class="row"><small>● 青色为正权重　<span style="color:#ba5025">● 橙色为负权重</span>　线宽表示权重绝对值，灰线为相邻单元的连接</small><button id="pulse">暂停信号</button></div>
+<code id="unitCalc" style="margin-top:10px"></code>
+<p class="hint" id="unitFooter"></p>
+<div id="inspect"><div class="line"></div><div class="controls">
+<label>输入通道<input id="ic" type="range" min="0" value="0"><output id="iv"></output></label><label>输出通道<input id="oc" type="range" min="0" value="0"><output id="ov"></output></label><button id="scan">扫描窗口</button><button id="peak">定位最大梯度</button></div>
+<div style="overflow:auto"><canvas id="patch" width="1950" height="330" style="min-width:850px"></canvas></div><code id="calc"></code></div></section>
+<section class="panel"><div class="row"><h2>实验台 · 改变纹理位移</h2><button id="reset">恢复手册算例</button></div>
+<p class="muted">矩阵较宽时可左右滑动。右移为正 X，下移为正 Y。改变标签时，第二帧也会重新裁剪。默认值与手册第 48 页一致。</p>
+<div class="controls"><label>Δx<input id="sx" type="range" min="-4" max="4" value="0"><output id="vx"></output></label><label>Δy<input id="sy" type="range" min="-4" max="4" value="-1"><output id="vy"></output></label>
+<select id="sample"><option value="0">样本 0</option><option value="1">样本 1</option></select><button id="input">查看双帧</button></div>
+<div id="metrics" class="metrics"></div><div class="bar"><label>学习率<select id="lr"><option>0.001</option><option selected>0.01</option><option>0.05</option><option>0.1</option></select></label><button id="update" class="primary">执行一步梯度下降</button><span id="change"></span></div>
+<p class="hint">每次用两条样本的平均损失更新网络参数，随后重新计算。仅用于观察损失如何变化，反复拟合同一批数据无法证明模型能跟踪新纹理。</p></section>
+<details class="panel"><summary>如何读图与复算</summary><p>上图卡片代表通道堆叠，绘制层数做了压缩。尺寸采用 C × H × W，省略批次轴 N = 2。像素坐标从 0 开始，数组先行后列，位移先水平后垂直。</p><p>卷积采用互相关，四周补零 1 格。d 表示损失对变量的导数。权重、偏置梯度在两个样本上累加。每张热图按自身最大绝对值缩放，跨图比较请读数字。框外补零参与运算，反向时裁掉边框。默认以外的裁剪若超出原始 34 × 34 区域，使用周期延拓。</p><p>手册示例使用种子 23。可在同目录运行 python mouse_flow_demo.py，用中心差分检查输入及 12 组参数。HTML 已内嵌纹理和初始权重，运行时无需 Python。</p></details>
+<style>.read table{border-collapse:collapse;min-width:540px;width:100%;font-size:14px}.read td,.read th{padding:8px;text-align:left}.read tr:nth-child(even){background:#eef6f5}.read th{background:#153946;color:white}.read h3{color:#007a6d;margin:22px 0 6px}.read pre{overflow:auto;background:#102d39;color:#e6f9f7;padding:16px;border-radius:8px;font:14px/1.65 Consolas,monospace}.read p{margin:12px 0}</style><div id="conv-guide" class="read"><div class="row"><h1>输入到 Conv1 + ReLU 的正向计算</h1><button onclick="go(1);$('title').scrollIntoView()">回到 Conv1 动画 ↑</button></div>
+<section class="panel"><h2>7.11　一个输出通道有多少个神经元？</h2><p class="muted">以双帧光流网络的 Conv1 + ReLU 为例，从一个位置的计算理解整层输出。</p>
+<h3>完整理解</h3>
+<p>Conv1 有 8 个输出通道。每个输出通道拥有一套独立参数，包括一个覆盖两个输入通道的 3×3×2 卷积核和一个偏置。两个输入通道分别存放上一帧和当前帧。</p>
+<p>对两帧图像四周各补一圈零。卷积核以步长 1 在两帧的相同位置同步滑动。每次读取 18 个值，与对应权重逐项相乘，合并求和后加一次偏置，再经过 ReLU，得到一个标量输出。</p>
+<p>同一组参数在 32×32 个位置重复使用，生成一张特征图。8 组卷积核分别生成 8 张特征图，沿通道方向堆叠成 32×32×8 的输出（高、宽、通道）。</p>
+<h3>三个容易混淆的概念</h3>
+<div style="overflow:auto"><table>
+<tr><th>对象</th><th>在 Conv1 中对应什么</th><th>数量关系</th></tr>
+<tr><td>一个输出神经元</td><td>某个通道、某个位置的计算</td><td>产生一个标量 A[oc, y, x]</td></tr>
+<tr><td>一个输出通道</td><td>一张 32×32 特征图</td><td>1 024 个位置共享一套参数</td></tr>
+<tr><td>一个完整卷积核</td><td>两张 3×3 权重表</td><td>18 个权重，另配一个偏置</td></tr>
+</table></div>
+<pre>Conv2d(2, 8, kernel_size=3, stride=1, padding=1)
+Z = Conv1(X)
+A = ReLU(Z) = max(0, Z)</pre>
+<p>顺序很重要。若乘积之和为 −0.4，偏置为 0.2，则 ReLU(−0.4 + 0.2) = 0。若先激活再加偏置，结果会变成 0.2。</p>
+</section>
+<section class="panel"><h2>7.12　手算一个位置的输出</h2><p class="muted">固定输出通道 0。取图像内部的一个位置，观察它从两帧读到了哪些数。</p>
+<p>为便于手算，下面使用整数灰度和人工设定的差分核。两张输入块来自同一行、同一列附近。下标 0 和 1 在这里表示输入通道。</p>
+<div style="overflow:auto"><table>
+<tr><th>局部行</th><th>前帧 X0</th><th>后帧 X1</th><th>前帧权重 W0</th><th>后帧权重 W1</th></tr>
+<tr><td>上</td><td>1   2   3</td><td>2   3   4</td><td>0   0   0</td><td>0   0   0</td></tr>
+<tr><td>中</td><td>4   5   6</td><td>5   6   7</td><td>0  −1   0</td><td>0   1   0</td></tr>
+<tr><td>下</td><td>7   8   9</td><td>8   9   10</td><td>0   0   0</td><td>0   0   0</td></tr>
+</table></div>
+<h3>从 18 个乘积到 1 个输出</h3>
+<div style="overflow:auto"><table>
+<tr><th>步骤</th><th>本例代入</th><th>结果</th></tr>
+<tr><td>① 前帧逐项乘加</td><td>只有中心项 5 × (−1) 非零</td><td>S0 = −5</td></tr>
+<tr><td>② 后帧逐项乘加</td><td>只有中心项 6 × 1 非零</td><td>S1 = 6</td></tr>
+<tr><td>③ 合并后加偏置</td><td>Z = S0 + S1 + b = −5 + 6 + 0.2</td><td>Z = 1.2</td></tr>
+<tr><td>④ 经过 ReLU</td><td>A = max(0, 1.2)</td><td>A = 1.2</td></tr>
+</table></div>
+<p>这个核检测的是中心像素随时间的亮度变化。两帧交换后，Z = −6 + 5 + 0.2 = −0.8，激活后为 0。另一个输出通道可以用相反权重保留反方向的亮度变化。</p>
+<p>1.2 是局部特征值，不能解释为移动了 1.2 个像素。后续网络还要融合空间和时间信息，直到 FC2 才输出带方向的位移。</p>
+</section>
+<section class="panel"><h2>7.13　滑动窗口与权重共享</h2><p class="muted">只改变窗口的位置，保持权重和偏置不变。下面的坐标从 0 开始。</p>
+<p>输入的每个通道由 32×32 补零到 34×34。窗口横向起点从第 0 列到第 31 列，纵向也有 32 种起点。每个方向的输出长度都是 (34 − 3) / 1 + 1 = 32。</p>
+<div style="overflow:auto"><table>
+<tr><th>输出位置 (y, x)</th><th>两帧上共同读取的补零坐标</th><th>使用的参数</th></tr>
+<tr><td>(0, 0)</td><td>行 0–2，列 0–2</td><td>W[0] 和 b[0]</td></tr>
+<tr><td>(0, 1)</td><td>行 0–2，列 1–3</td><td>W[0] 和 b[0]</td></tr>
+<tr><td>(1, 0)</td><td>行 1–3，列 0–2</td><td>W[0] 和 b[0]</td></tr>
+<tr><td>(31, 31)</td><td>行 31–33，列 31–33</td><td>W[0] 和 b[0]</td></tr>
+</table></div>
+<p>第一行算完后，窗口回到最左侧并下移一格。边缘窗口会读到补零值。切换到输出通道 1 时，仍然遍历相同的两帧和位置，改用 W[1] 和 b[1]。</p>
+<h3>同一层的三种计数</h3>
+<div style="overflow:auto"><table>
+<tr><th>指标</th><th>计算方式</th><th>结果</th></tr>
+<tr><td>可训练参数</td><td>(3 × 3 × 2 + 1) × 8</td><td>144 个权重 + 8 个偏置</td></tr>
+<tr><td>单样本输出值</td><td>32 × 32 × 8</td><td>8 192 个</td></tr>
+<tr><td>单样本乘加次数</td><td>8 192 × 18</td><td>147 456 MACs</td></tr>
+</table></div>
+<p>这里按稠密卷积计数，未另计偏置和激活。8 192 个输出位置可以复用硬件计算单元，实际并行度取决于芯片资源。</p>
+</section>
+<section class="panel"><h2>7.14　用 C 循环看清参数复用</h2><p class="muted">数组采用通道、高度、宽度的顺序。输入已在每个通道四周补零，以下函数处理一个样本。</p>
+<pre>void conv1_relu(const float input[2][34][34],
+                const float weight[8][2][3][3],
+                const float bias[8],
+                float output[8][32][32])
+{
+    for (int oc = 0; oc &lt; 8; ++oc) {
+        for (int y = 0; y &lt; 32; ++y) {
+            for (int x = 0; x &lt; 32; ++x) {
+                float sum = bias[oc];
+                for (int ic = 0; ic &lt; 2; ++ic) {
+                    for (int ky = 0; ky &lt; 3; ++ky) {
+                        for (int kx = 0; kx &lt; 3; ++kx) {
+                            sum += input[ic][y + ky][x + kx]
+                                 * weight[oc][ic][ky][kx];
+                        }
+                    }
+                }
+                output[oc][y][x] = sum &gt; 0.0f ? sum : 0.0f;
+            }
+        }
+    }
+}</pre>
+<h3>权重共享就写在数组下标里</h3>
+<p>weight 只按输出通道 oc、输入通道 ic 和核内坐标 ky、kx 索引，没有输出坐标 y、x。滑动时只有 input 的读取地址和 output 的写入地址变化。</p>
+<p>sum 每到一个新位置都用 bias[oc] 初始化一次，等价于先求和再加一次偏置（忽略浮点舍入差异）。偏置若放在 ic 循环内累加，就会被加两次。</p>
+</section>
+<section class="panel"><h2>7.15　从双帧输入到 Conv1 + ReLU 输出</h2><p class="muted">用交互图解的默认样本 0，追踪第 16 行、第 16 列的 8 个输出值。行列从 0 开始。</p>
+<p>两张 32×32 灰度图各自除以 255，再按前帧、后帧的顺序堆叠。输入 X 的形状为 2×32×32（通道、高、宽）。四周补零后，步长为 1 的卷积在两个通道同步取窗。</p>
+<p>要计算 A[0,16,16]，从两张原图各取第 15 至 17 行、第 15 至 17 列。前帧的 9 个值与 W[0,0] 对应相乘后求和，后帧的 9 个值与 W[0,1] 做同样的计算。</p>
+<pre>前帧贡献 = 0.268273       后帧贡献 = 0.607429       偏置 b[0] = 0
+Z[0,16,16] = 0.268273 + 0.607429 + 0 = 0.875702
+A[0,16,16] = max(0, Z[0,16,16]) = 0.875702</pre>
+<p>固定这两个输入块，依次换用 8 套参数。下表横向列出输出通道，负值经过 ReLU 后变为零。数值保留六位小数。</p>
+<div style="overflow:auto"><table>
+<tr><th>输出通道</th><th>0</th><th>1</th><th>2</th><th>3</th></tr>
+<tr><td>加偏置后 Z</td><td>0.875702</td><td>-0.512998</td><td>-0.049057</td><td>-0.474747</td></tr>
+<tr><td>激活后 A</td><td>0.875702</td><td>0.000000</td><td>0.000000</td><td>0.000000</td></tr>
+<tr><td>输出通道</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
+<tr><td>加偏置后 Z</td><td>0.053678</td><td>0.223159</td><td>-0.105771</td><td>-0.567880</td></tr>
+<tr><td>激活后 A</td><td>0.053678</td><td>0.223159</td><td>0.000000</td><td>0.000000</td></tr>
+</table></div>
+<p>上表给出一个空间位置的 8 个标量。让窗口遍历全部 1 024 个位置，每个通道形成一张 32×32 特征图。至此，Conv1 + ReLU 的正向计算完成，输出 A 的形状为 8×32×32。</p><button onclick="$('reset').click();go(1);$('title').scrollIntoView()">恢复默认样本，核对第 16 行第 16 列 ↑</button></section></div>
+<footer>鼠标光流 CNN　 /　双帧二维回归　 ·　空格播放或暂停，左右方向键单步。手机上可横向滚动网络图。</footer></main>
+<script>
+'use strict';
+const initial=__DATA__;
+const $=id=>document.getElementById(id),arr=n=>new Float64Array(n),fmt=(v,n=5)=>Math.abs(v)<.00001&&v!==0?v.toExponential(2):v.toFixed(n),pair=v=>'('+Array.from(v,z=>fmt(z,3)).join(', ')+')',S=[1,2,1,2],C=[2,8,16,16,32],D=[32,32,16,16,8],names=['双帧','Conv1','Conv2','Conv3','Conv4','GAP','FC1','FC2','MSE'];
+let P,G,batch,loss,dx,dy,updates=0,step=0,clock=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,scan=false,cell=0;
+function one(n){
+ const img=initial.frames[n],X=arr(2048),A=[X],Z=[],dA=[],dZ=[];
+ for(let c=0;c<2;c++)for(let r=0;r<32;r++)for(let t=0;t<32;t++)X[c*1024+r*32+t]=img[((r-c*dy+34)%34)*34+(t-c*dx+34)%34]/255;
+ function conv(k,back){
+  const a=A[k],w=P[k*2],b=P[k*2+1],m=D[k],l=D[k+1],ci=C[k],co=C[k+1],s=S[k];
+  if(!back){A[k+1]=arr(co*l*l);Z[k]=arr(co*l*l)}else{dA[k]=arr(a.length);dZ[k]=arr(co*l*l)}
+  for(let o=0;o<co;o++)for(let r=0;r<l;r++)for(let t=0;t<l;t++){
+   const h=(o*l+r)*l+t;
+   let z=b[o],e=0;
+   if(back){e=dZ[k][h]=Z[k][h]>0?dA[k+1][h]:0;G[2*k+1][o]+=e;if(!e)continue}
+   for(let c=0;c<ci;c++)for(let i=0;i<3;i++){
+    let y=r*s+i-1;if(y<0||y>=m)continue;
+    for(let j=0;j<3;j++){let x=t*s+j-1;if(x<0||x>=m)continue;
+     let f=(c*m+y)*m+x,h2=((o*ci+c)*3+i)*3+j;
+     if(back){G[2*k][h2]+=e*a[f];dA[k][f]+=e*w[h2]}else z+=a[f]*w[h2]
+    }
+   }
+   if(!back){Z[k][h]=z;A[k+1][h]=Math.max(0,z)}
+  }
+ }
+ for(let k=0;k<4;k++)conv(k,false);
+ A[5]=arr(32);for(let i=0;i<2048;i++)A[5][i>>6]+=A[4][i]/64;
+ for(let k=6;k<=7;k++){
+  let w=P[2*k-4],b=P[2*k-3],a=A[k-1];A[k]=b.map((v,o)=>{for(let i=0;i<a.length;i++)v+=a[i]*w[o*a.length+i];return k===6?Math.max(0,v):v})
+ }
+ const residual=A[7].map((v,i)=>v-[dx,dy][i]);loss+=residual.reduce((s,v)=>s+v*v,0)/4;dA[7]=residual.map(v=>v/2);
+ for(let k=7;k>=6;k--){
+  let a=A[k-1],j=2*k-4;dA[k-1]=arr(a.length);
+  for(let o=0;o<A[k].length;o++){
+   let e=k===6&&A[k][o]<=0?0:dA[k][o];G[j+1][o]+=e;
+   for(let i=0;i<a.length;i++){let h=o*a.length+i;G[j][h]+=e*a[i];dA[k-1][i]+=e*P[j][h]}
+  }
+ }
+ dA[4]=A[4].map((v,i)=>dA[5][i>>6]/64);for(let k=3;k>=0;k--)conv(k,true);
+ return {A,Z,dA,dZ,residual}
+}
+function compute(){
+ dx=+$('sx').value;dy=+$('sy').value;loss=0;G=P.map(v=>arr(v.length));batch=[one(0),one(1)];$('vx').value=dx;$('vy').value=dy;
+ const y=batch[+$('sample').value].A[7];
+ $('metrics').innerHTML=[['真实位移',[dx,dy].join(' , ')],['预测位移',pair(y)],['批次 MSE',fmt(loss,6)],['更新次数',updates]].map(([s,v])=>'<div><small>'+s+'</small><b class="num">'+v+'</b></div>').join('');
+}
+function init(){P=initial.params.map(v=>new Float64Array(v));updates=0;compute();$('change').textContent=''}
+function context(id,scale=2){let el=$(id),c=el.getContext('2d');c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,el.width/scale,el.height/scale);return c}
+const ink='#173847',green='#00796b',hot='#ce582a',mint='#62e4c7',gold='#ffae75';
+function text(c,x,y,t,color=ink,size=13){c.fillStyle=color;c.font='500 '+size+'px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillText(t,x,y)}
+function box(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function line(c,x,y,u,v,color,width=1){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
+function arrow(c,x,y,u,v,color){line(c,x,y,u,v,color,2);let a=Math.atan2(v-y,u-x);for(let j of [-.55,.55])line(c,u,v,u-8*Math.cos(a+j),v-8*Math.sin(a+j),color,2)}
+const layer=()=>step>8?16-step:step;
+function graph(){
+ let c=context('net'),k=layer(),back=step>8,col=back?gold:mint;
+ for(let i=0;i<9;i++){
+ let x=60+i*120,active=i===k,sz=[58,58,50,50,40,20,15,11,10][i],n=[2,4,5,5,7,1,1,1,1][i],fill=active?col:'#75a6b0';
+ if(active)box(c,x-54,15,108,163,'#214552');
+ if(i<8){line(c,x+44,90,x+76,90,'#51717e');if((back?i===k:i===k-1)){let p=(clock*2)%1;box(c,x+44+32*(back?1-p:p)-3,87,6,6,col)}}
+ text(c,x,39,names[i],active?col:'#e3eded',15);
+ if(i<5)for(let j=0;j<n;j++){let off=(j-(n-1)/2)*5;c.beginPath();c.moveTo(x-sz*.48+off,90-sz*.38-off*.5);c.lineTo(x+sz*.48+off,90-sz*.6-off*.5);c.lineTo(x+sz*.48+off,90+sz*.38-off*.5);c.lineTo(x-sz*.48+off,90+sz*.6-off*.5);c.closePath();c.fillStyle=active?'#184e53':'#214951';c.fill();c.strokeStyle=fill;c.stroke()}
+ else {let m=[8,6,2,1][i-5];for(let j=0;j<m;j++)box(c,x-12,90+(j-(m-1)/2)*(m<=2?17:8)-3,24,m<=2?9:5,fill)}
+ text(c,x,151,i<5?C[i]+'×'+D[i]+'×'+D[i]:['32','16','2',fmt(loss,3)][i-5],active?col:'#c3d9df',13)
+ }
+}
+function maxabs(a){let m=1e-12;for(let v of a)m=Math.max(m,Math.abs(v));return m}
+function heat(c,a,n,x,y,size,gray=false){
+ let m=gray?1:maxabs(a),w=size/n;
+ a.forEach((v,i)=>{let f=Math.sqrt(Math.abs(v)/m),g=Math.round(v*255);box(c,x+(i%n)*w,y+Math.floor(i/n)*w,w+.3,w+.3,gray?'rgb('+[g,g,g]+')':v<0?'rgb('+[50+195*f,65+64*f,73+10*f]+')':'rgb('+[19+70*f,49+180*f,65+125*f]+')')})
+}
+function drawConv(c,b,k,back){
+ const i=k-1,s=S[i],m=D[i],l=D[k],ic=+$('ic').value,oc=+$('oc').value,r=Math.floor(cell/l),t=cell%l,y=r*s-1,x=t*s-1,h=oc*l*l+cell;
+ $('iv').value=ic;$('ov').value=oc;
+ let a=b.A[i].subarray(ic*m*m,(ic+1)*m*m),map=(back?b.dZ[i]:b.A[k]).subarray(oc*l*l,(oc+1)*l*l);
+ heat(c,a,m,32,34,160);heat(c,map,l,328,34,160);
+ text(c,112,22,'输入通道 '+ic);text(c,408,22,(back?'dZ':'激活输出')+' · 通道 '+oc);
+ c.lineWidth=2;c.strokeStyle='#ffae53';c.strokeRect(32+x*160/m,34+y*160/m,480/m,480/m);c.strokeRect(328+t*160/l,34+r*160/l,160/l,160/l);
+ arrow(c,back?307:213,113,back?213:307,113,back?hot:green);
+ text(c,260,100,back?'梯度回传':'卷积 + ReLU',ink,12);text(c,260,136,'步长 '+s);text(c,112,218,'左上角 ('+y+', '+x+')');text(c,408,218,'行 '+r+' · 列 '+t);
+ $('caption').textContent='点击右图选位置。橙框标出左图对应的输入窗口，越界处补 0。青色为正，橙色为负。';
+ const z=b.Z[i][h],e=b.dZ[i][h],w=P[2*i],bias=P[2*i+1][oc],p=context('patch',1.5);
+ const vals=[],ww=[],prod=[],q=(oc*C[i]+ic)*9;let sum=0;
+ for(let j=0;j<9;j++){let u=y+Math.floor(j/3),v=x+j%3,val=u<0||u>=m||v<0||v>=m?0:a[u*m+v];vals.push(val);ww.push(w[q+j]);prod.push(val*(back?e:w[q+j]));sum+=prod[j]}
+ const matrices=back?[vals,ww,prod,ww.map(v=>v*e)]:[vals,ww,prod];
+ matrices.forEach((ar,j)=>{let cx=650+(j-(matrices.length-1)/2)*323;text(p,cx,24,(back?['输入块 X','核 W','dW 贡献 = X × dZ','补零输入梯度贡献 = W × dZ']:['输入块 X','核 W','逐项乘积 X × W'])[j],ink,18);
+ ar.forEach((v,t)=>{let xx=cx+(t%3-1)*96,yy=62+Math.floor(t/3)*54;box(p,xx-46,yy-24,92,49,v<0?'#fce6d8':'#e1f2ef');text(p,xx,yy+6,fmt(v,4),v<0?hot:green,15)})});
+ $('calc').textContent=back?'dA = '+fmt(b.dA[k][h])+'　→　dZ = '+fmt(e)+'　｜　此处对偏置的贡献 = '+fmt(e)+'\n中心权重的本次梯度贡献 '+fmt(prod[4])+'　｜　全部样本和位置累加后 '+fmt(G[2*i][q+4]):'当前通道小计 '+fmt(sum)+'　＋　其余通道 '+fmt(z-sum-bias)+'　＋　偏置 '+fmt(bias)+'\nZ = '+fmt(z)+'　→　ReLU = '+fmt(Math.max(z,0));
+}
+function bars(c,a,x,y,width,h){
+ const w=width/a.length,m=maxabs(a);line(c,x,y,x+width,y,'#a0b5b7');
+ a.forEach((v,i)=>{let z=h*v/m;box(c,x+i*w,y-Math.max(0,z),Math.max(1,w-3),Math.abs(z),v<0?hot:green)})
+}
+let viewUnit=0,groupStart=0,picked=0,signals=!matchMedia('(prefers-reduced-motion: reduce)').matches,neuronState,signalTime=0;
+function unitInfo(b){
+ const k=Math.min(7,Math.max(1,layer())),conv=k<=4,gap=k===5,back=step>8;
+ const l=conv?D[k]:1,m=conv?D[k-1]:1,at=layer()===0?528:cell;
+ const r=Math.floor(at/l),t=at%l,n=conv?9*C[k-1]:gap?64:b.A[k-1].length;
+ const count=conv?C[k]:b.A[k].length,sel=conv&&layer()>0?+$('oc').value:Math.min(viewUnit,count-1);
+ const offset=conv?2*k-2:2*k-4,rel=conv||k===6;
+ const raw=(o,j)=>{
+  if(gap)return [b.A[4][o*64+j],1/64,'('+Math.floor(j/8)+', '+j%8+')',false];
+  const w=P[offset][o*n+j];
+  if(!conv)return [b.A[k-1][j],w,(k===6?'g':'H')+'['+j+']',false];
+  const ch=Math.floor(j/9),y=r*S[k-1]+Math.floor(j%9/3)-1,x=t*S[k-1]+j%3-1,pad=x<0||y<0||x>=m||y>=m;
+  return [pad?0:b.A[k-1][(ch*m+y)*m+x],w,pad?'补零':'C'+ch+' ('+y+','+x+')',pad]
+ };
+ const units=Array.from({length:gap?1:Math.min(count,3)},(_,i)=>{
+  const o=gap?sel:Math.max(0,Math.min(sel-1,count-3))+i,idx=conv?o*l*l+at:o;
+  let bias=gap?0:P[offset+1][o],z=bias;
+  for(let j=0;j<n;j++){let [x,w]=raw(o,j);z+=x*w}
+  const a=b.A[k][idx],da=b.dA[k][idx],dz=rel&&a<=0?0:da;
+  return {o,z,a,da,dz,bias}
+ });
+ const start=conv?(layer()===0?0:+$('ic').value)*9+groupStart%9:groupStart%n;
+ const len=Math.min(6,(conv?9-start%9:n-start));
+ picked=Math.min(picked,len-1);
+ const rows=Array.from({length:len},(_,i)=>raw(sel,start+i));
+ const name=o=>k===7?(o?'Δy':'Δx'):conv||gap?'通道 '+o:'H['+o+']';
+ const u=units.find(q=>q.o===sel),subtotal=rows.reduce((s,[x,w])=>s+x*w,0);
+ const [x,w,,padding]=rows[picked],ix=sel*n+start+picked;
+ $('unit').innerHTML=Array.from({length:count},(_,j)=>'<option value="'+j+'">'+name(j)+'</option>').join('');
+ $('unit').value=sel;
+ $('neuronHeading').textContent='层内连接 · '+names[k]+(back?' 反向':' 正向');
+ $('flip').textContent=back?'看正向':'看反向';
+ $('pulse').textContent=signals?'暂停信号':'播放信号';
+ $('unitHint').textContent=(conv?'固定输出位置（行 '+r+'，列 '+t+'），不同输出通道使用不同卷积核。':gap?'每个通道独立求均值，连接系数固定为 1/64。':'同一组输入连接到每个输出单元。')+' 当前展示第 '+(start+1)+'–'+(start+len)+' 项，共 '+n+' 项。点击左侧输入或中间节点暂停并查看。';
+ $('unitCalc').textContent=back?
+ '上游 dA = '+fmt(u.da)+(rel?' × '+(u.a>0?'1（通过）':'0（截断）'):' × 1')+' → dZ = '+fmt(u.dz)+'\n选中连接：'+(padding?'补零位置的梯度会被裁去':'dX 贡献 = dZ × w = '+fmt(u.dz*w))+(gap?'': '　｜　dW 贡献 = dZ × x = '+fmt(u.dz*x)+'　｜　累加后 dW = '+fmt(G[offset][ix])) :
+ '选中连接：x × w = '+fmt(x)+' × '+fmt(w)+' = '+fmt(x*w)+'\n本组小计 '+fmt(subtotal)+' ＋ 其余 '+(n-len)+' 项 '+fmt(u.z-u.bias-subtotal)+(gap?'':' ＋ 偏置 '+fmt(u.bias))+' → '+fmt(u.z)+(rel?' → ReLU '+fmt(u.a):'');
+ $('unitFooter').textContent=gap?'平均池化不学习权重，也没有偏置。反传时每个位置收到相同的上游梯度除以 64。':back?'每条边只贡献一部分输入梯度。权重梯度汇总两个样本'+(conv?'的全部空间位置':'')+'。该单元对偏置梯度的贡献为 '+fmt(u.dz)+'。':'每个圆圈对应一个求和单元。图上只展开部分连接，右侧结果包含所有输入。'+(rel?'当 Z ≤ 0 时，ReLU 的输出和本例采用的局部导数均为 0。':'线性读出允许负数和小数。');
+ neuronState={rows,units,u,back,raw,start,sel,rel,name,gap,k,count,n};
+ paintNeurons()
+}
+function paintNeurons(){
+ const {rows,units,u,back,raw,start,sel,rel,name,gap}=neuronState,c=context('neurons');
+ box(c,0,0,1000,350,'#f3f7f7');
+ const Y=i=>185+(i-(rows.length-1)/2)*48,U=i=>185+(i-(units.length-1)/2)*102;
+ const cy=U(units.indexOf(u)),scale=maxabs(rows.map(a=>a[1]));
+ for(let [x,s] of [[89,'输入 x'],[252,gap?'固定系数':'连接权重 w'],[491,gap?'平均':'加权求和'],[679,rel?'ReLU':'恒等映射'],[883,back?'上游梯度 dA':'输出 A']])text(c,x,25,s,'#526e78',14);
+ function disk(x,y,r,col){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill()}
+ function flow(x,y,x2,y2,col){
+  if(!signals)return;
+  let f=(signalTime/1500)%1;if(back)f=1-f;disk(x+(x2-x)*f,y+(y2-y)*f,4,col)
+ }
+ units.forEach((v,j)=>{if(v!==u)rows.forEach((row,i)=>line(c,150,Y(i),466,U(j),'#c8d7da',1))});
+ rows.forEach(([x,w,label],i)=>{
+  const y=Y(i),col=w<0?hot:green,wide=1+3*Math.abs(w)/scale;
+  line(c,150,y,320,y,col,wide);line(c,320,y,466,cy,col,wide);
+  if(w&&(back?u.dz:x))flow(320,y,466,cy,col);
+  box(c,194,y-12,115,24,'#f3f7f7');text(c,251,y+5,fmt(w,4),col,14);
+  box(c,15,y-20,134,40,i===picked?ink:'#dceae8');text(c,80,y-4,label,i===picked?'#bcece2':ink,12);text(c,80,y+13,fmt(x,4),i===picked?'white':ink,14);disk(149,y,6,i===picked?green:'#6d9994')
+ });
+ units.forEach((v,i)=>{
+  const y=U(i),active=v===u,col=active?green:'#74919a',pass=!rel||v.a>0;
+  line(c,518,y,630,y,col,2);line(c,729,y,808,y,col,2);
+  if(active&&(!back||v.da)){flow(729,y,808,y,col);if(pass||!back)flow(518,y,630,y,col)}
+  disk(491,y,27,col);text(c,491,y+7,'Σ','white',22);
+  text(c,491,y-34,name(v.o),ink,14);
+  if(!gap)text(c,491,y+43,back?'dZ '+fmt(v.dz,4):'b '+fmt(v.bias,4),ink,12);
+  text(c,574,y-10,fmt(back?v.dz:v.z,4),ink,12);
+  box(c,630,y-21,99,42,pass?'#d5eee7':'#f9e4d9');text(c,680,y+5,rel?(pass?'通过':'截断'):'线性',pass?green:hot,15);
+  box(c,808,y-21,151,42,active?ink:'#dbe7e8');text(c,883,y+5,fmt(back?v.da:v.a),active?'white':ink,16);
+  if(active)arrow(c,back?791:740,y,back?740:791,y,green)
+ })
+}
+function chooseUnit(o){
+ let k=neuronState.k;
+ if(layer()!==k)go(step>8?16-k:k);
+ if(k<=4)$('oc').value=o;else viewUnit=o;
+ pause()
+}
+$('unit').onchange=e=>chooseUnit(+e.target.value);
+$('edgepage').onclick=()=>{
+ let {k,n,start}=neuronState;
+ if(layer()!==k)go(step>8?16-k:k);
+ let next=start+6;
+ if(k<=4){if(start%9===0)groupStart=6;else{groupStart=0;$('ic').value=(+$('ic').value+1)%C[k-1]}}
+ else groupStart=next>=n?0:next;
+ picked=0;pause()
+};
+$('neurons').onclick=e=>{
+ const {rows,units}=neuronState,x=e.offsetX*1000/e.target.clientWidth,y=e.offsetY*350/e.target.clientHeight;
+ if(x<335){picked=Math.max(0,Math.min(rows.length-1,Math.round((y-185)/48+(rows.length-1)/2)));pause()}
+ else {let i=Math.round((y-185)/102+(units.length-1)/2);if(units[i])chooseUnit(units[i].o)}
+};
+$('pulse').onclick=()=>{signals=!signals;pause()};
+$('flip').onclick=()=>{
+ const {k,sel}=neuronState;
+ if(layer()===k){step=step>8?k:16-k;pause()}
+ else{go(step>8?k:16-k);chooseUnit(sel)}
+};
+function draw(){
+ let k=layer(),back=step>8,b=batch[+$('sample').value],c=context('viz'),conv=k>=1&&k<=4;
+ unitInfo(b);graph();$('seek').value=step;$('count').textContent=(step+1)+' / 17';$('play').textContent=playing?'暂停':step===16?'再播放':'播放';$('prev').disabled=step===0;$('next').disabled=step===16;
+ $('mode').textContent=back?'反向传播　←　损失对各层的影响':k===8?'计算误差　·　从预测转向梯度':'前向计算　→　从纹理到位移';$('mode').style.color=back?gold:mint;
+ $('fwd').className=back?'':'on';$('rev').className=back?'on':'';$('inspect').hidden=!conv;
+ $('scan').textContent=scan?'停止扫描':'扫描窗口';
+ const labels=back?['输入梯度','拆回两个时间通道','散回高分辨率网格','累加重叠区域的贡献','穿过最后一层 ReLU','把梯度均分到 64 格','分配隐藏层梯度','两条坐标误差合流']:['两帧纹理，一个位移','比较两个时间通道','第一次降采样','在同尺度融合线索','形成 32 组局部响应','把空间信息汇总成向量','融合 32 个通道','读出二维位移','计算批次均方误差'];
+ $('title').textContent=names[k]+' · '+labels[k];
+ let note='',formula='',end='';
+ if(conv){
+ drawConv(c,b,k,back);
+ let i=k-1;
+ note=(back?['输入的两个通道分别接收梯度。它们度量当前损失对每个像素的局部敏感度。','步长为 2。相邻窗口重叠的一行或一列会收到多份贡献。裁掉补零边界后恢复输入尺寸。','同一输入像素通过多个输出通道影响损失，所有路径的贡献在 dX 中相加。','池化反传给同一通道的 64 格相同梯度，只有正激活位置能通过 ReLU。']:['一个核同时读取前后两帧。它可以学习差分，也可以学习边缘。通道的实际含义取决于训练。','核每次跨过两格，输出边长减半。特征通道增至 16，换取更丰富的局部表示。','位置数不变。每个输出整合 16 个通道中的相邻响应，扩大可观察的原图范围。','把局部运动线索编码到通道中。下一步将对每个通道求空间均值。'])[i];
+ formula=back?'dZ = dA × 1[Z > 0]\ndW += X × dZ    dX += W × dZ\ndb += dZ（每个输出位置一次）':'Z = Σ通道 Σ核位置 (X × W) + b\nA = max(0, Z)\n每个输出读取 '+(C[i]*9)+' 个输入值（含补零）';
+ end='感受野 '+[3,5,9,13][i]+' × '+[3,5,9,13][i]+'　·　参数 '+P[2*i+1].length*(9*C[i]+1)+' 个。下方展示其中一个输入通道。';
+ }else if(k===0){
+ for(let j=0;j<2;j++){let a=(back?b.dA:b.A)[0].subarray(j*1024,(j+1)*1024);heat(c,a,32,26+308*j,35,160,!back);text(c,106+308*j,22,(back?'梯度 · ':'')+(j?'后一帧':'前一帧'));c.strokeStyle='#ffb355';c.lineWidth=2;c.strokeRect(91+j*(308+dx*5),100+j*dy*5,25,25)}
+ let t=(clock*1.3)%1;arrow(c,260-dx*6,110-dy*6,260+dx*6,110+dy*6,hot);box(c,257+dx*12*(t-.5),107+dy*12*(t-.5),6,6,hot);text(c,260,178,'('+dx+', '+dy+')');
+ $('caption').textContent=back?'青色代表正梯度，橙色代表负梯度。框内为对应纹理。':'橙框圈出同一块纹理。中间动画标示真实运动方向，右、下为正。';
+ note=back?'两张图显示损失对归一化像素的导数。训练通常固定图像，只更新网络参数。':'两个时间点分别占一个通道。请在实验台调整位移，观察同一块纹理移动到哪里。';
+ formula=back?'d前帧 = dX[:, 0]    d后帧 = dX[:, 1]\n最大 |dX| = '+fmt(maxabs(b.dA[0])):'X = stack(前帧, 后帧) / 255\n形状 = 2 个样本 × 2 通道 × 32 × 32';
+ end=back?'一次反向传播已结束。点击下方“执行一步梯度下降”观察损失变化。':'标签为纹理的运动方向。实际鼠标位移还要结合光学成像与安装方向换算。';
+ }else if(k===5){
+ let a=back?b.dA[4]:b.A[4],v=back?b.dA[5]:b.A[5],j=v.findIndex(z=>Math.abs(z)===maxabs(v));if(j<0)j=0;
+ heat(c,a.subarray(j*64,j*64+64),8,23,42,144);text(c,95,24,'通道 '+j);bars(c,v,241,127,260,72);text(c,368,24,'32 个通道');arrow(c,back?227:181,110,back?181:227,110,green);
+ $('caption').textContent='左图对应右侧绝对值最大的通道。柱状图从左到右为通道 0 至 31。';
+ note=back?'平均值对每个格子的导数都是 1/64。此时还没经过 Conv4 的 ReLU 掩码。':'每个通道独立汇总。网络只需输出整体位移，因此在读出前压缩空间维度。';
+ formula=back?'dA4 = dg / 64\n'+fmt(v[j])+' / 64 = '+fmt(v[j]/64):'g = sum(A4) / 64\n'+fmt(v[j]*64)+' / 64 = '+fmt(v[j]);
+ end='32 × 8 × 8 ⇄ 32　·　池化和展平没有可训练参数。';
+ }else if(k===6){
+ let a=back?b.dA:b.A;bars(c,a[5],18,116,208,78);bars(c,a[6],296,116,206,78);arrow(c,back?282:239,116,back?239:282,116,green);text(c,120,24,back?'dg · 32':'g · 32');text(c,396,24,back?'dH · 16':'H · 16');
+ $('caption').textContent='青色向上为正，橙色向下为负。左右各自缩放。';
+ note=back?'FC2 传回的梯度先经过 ReLU。未激活的隐藏单元对这条样本的权重梯度贡献为零。':'每个隐藏单元读取全部 32 个通道，完成加权求和与非线性变换。';
+ formula=back?'dR = dH × 1[H > 0]\ndU = dRᵀ g    db = Σ样本 dR\ndg = dR U':'R = g Uᵀ + b\nH = max(0, R)\n激活单元 '+b.A[6].filter(z=>z>0).length+' / 16';
+ end='U 的形状为 16 × 32，另有 16 个偏置，共 528 个参数。';
+ }else{
+ let y=b.A[7],m=Math.max(1,maxabs(y),Math.abs(dx),Math.abs(dy)),s=77/m;
+ line(c,28,110,252,110,'#a8bcbe');line(c,140,16,140,208,'#a8bcbe');text(c,252,100,'+X');text(c,157,215,'+Y');
+ function vec(x,y,col){if(x||y)arrow(c,140,110,140+x*s,110+y*s,col);else box(c,137,107,6,6,col)}
+ vec(dx,dy,green);vec(y[0],y[1],hot);text(c,382,65,'真实 '+pair([dx,dy]),green,15);text(c,382,111,'预测 '+pair(y),hot,15);text(c,382,161,'残差 '+pair(b.residual),ink,14);
+ $('caption').textContent='两支箭头从同一原点出发。箭头末端之间的距离为端点误差。';
+ note=k===8?'对两条样本的四个坐标误差求平方并取平均。导数中的 2 抵消每条样本的两个坐标。':back?'每个隐藏单元都连接两个输出。其梯度为两条坐标路径贡献之和，使用更新前的权重。':'16 个隐藏值分别与两组权重做点积。末层保留负值和小数，才能表示左移、上移与亚像素运动。';
+ formula=k===8?'L = Σ(Y − T)² / 4 = '+fmt(loss,6)+'\ndY = (Y − T) / 2 = '+pair(b.dA[7]):back?'dV = dYᵀ H    db = Σ样本 dY\ndH = dY V\n当前样本 dY = '+pair(b.dA[7]):'Y = H Vᵀ + b\n[Δx, Δy] = '+pair(y);
+ end='当前样本端点误差 '+fmt(Math.hypot(...b.residual),4)+' 像素。未训练的预测不代表实际跟踪效果。'
+ }
+ $('detail').innerHTML='<p>'+note+'</p><code>'+formula+'</code><p class="hint">'+end+'</p>'
+}
+function go(n,auto=false){
+ groupStart=0;picked=0;viewUnit=0;step=Math.max(0,Math.min(16,n));playing=auto;clock=0;scan=false;let k=layer();
+ if(k>0&&k<5){$('ic').max=C[k-1]-1;$('oc').max=C[k]-1;$('ic').value=$('oc').value=0;cell=Math.floor(D[k]/2)*(D[k]+1);if(step>8)peak()}
+ draw();let el=$('net').parentElement;el.scrollLeft=(60+120*k)/1080*el.scrollWidth-el.clientWidth/2
+}
+function peak(){
+ let k=layer(),a=batch[+$('sample').value].dZ[k-1],i=a.findIndex(z=>Math.abs(z)===maxabs(a));i=Math.max(0,i);cell=i%(D[k]*D[k]);$('oc').value=Math.floor(i/(D[k]*D[k]))
+}
+function pause(){playing=scan=false;draw()}
+function toggle(){if(step===16)go(0,true);else{playing=!playing;scan=false;draw()}}
+$('play').onclick=toggle;$('prev').onclick=()=>go(step-1);$('next').onclick=()=>go(step+1);$('restart').onclick=()=>go(0,true);
+$('seek').oninput=e=>go(+e.target.value);$('fwd').onclick=()=>go(layer());$('rev').onclick=()=>go(layer()===8?9:16-layer());
+$('net').onclick=e=>{let k=Math.floor(9*e.offsetX/e.target.clientWidth);go(step>8?16-k:k)};
+$('viz').onclick=e=>{let k=layer();if(k<1||k>4)return;let l=D[k],x=e.offsetX*520/e.target.clientWidth-328,y=e.offsetY*226/e.target.clientHeight-34;if(x>=0&&x<160&&y>=0&&y<160){cell=Math.floor(y*l/160)*l+Math.floor(x*l/160);pause()}};
+$('peak').onclick=()=>{peak();pause()};$('scan').onclick=()=>{playing=false;scan=!scan;draw()};
+for(let id of ['ic','oc'])$(id).oninput=pause;
+for(let id of ['sx','sy','sample'])$(id).oninput=()=>{compute();$('change').textContent='';pause()};
+$('input').onclick=()=>{go(0);$('title').scrollIntoView({block:'center'})};
+$('reset').onclick=()=>{$('sx').value=0;$('sy').value=-1;$('sample').value=0;$('lr').value='0.01';init();go(0)};
+$('update').onclick=()=>{let old=loss,prev=P;P=P.map((p,j)=>p.map((v,i)=>v-(+$('lr').value)*G[j][i]));compute();if(!Number.isFinite(loss)||loss>1e6){P=prev;compute();$('change').textContent='更新过大，已回退。请减小学习率。'}else{updates++;compute();$('change').textContent='MSE  '+fmt(old,6)+' → '+fmt(loss,6)}pause()};
+document.onkeydown=e=>{if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))return;if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();if(e.key===' ')toggle();else go(step+(e.key==='ArrowRight'?1:-1))}};
+init();go(0,playing);
+let last=performance.now(),tick=0;
+function frame(now){if(signals&&now-signalTime>38){signalTime=now;paintNeurons()}
+ let dt=Math.min(100,now-last)/1000*+$('speed').value;last=now;
+ if(playing||scan){clock+=dt;tick+=dt;
+ if(playing&&clock>=5){if(step===16)pause();else go(step+1,true)}
+ else if(tick>.12){tick=0;let k=layer();if(k>=1&&k<=4){cell=(cell+1)%(D[k]**2);draw()}else if(k===0)draw();else graph()}}
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
+
+
+
