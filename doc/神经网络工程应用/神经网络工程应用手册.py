@@ -174,7 +174,7 @@ def start(n,title,subtitle):
     for j,path in enumerate((regular,bold)):
         page.insert_font(fontname="F"+str(j),fontfile=path)
     label(40,35,"神经网络工程应用手册"+(f"     /     {part:02}   "+titles[part-1] if n>2 else ""),10,teal,1)
-    label(501,35,f"{n:02}   /   61",10,grey)
+    label(501,35,f"{n:02}   /   65",10,grey)
     label(40,79,title,26,ink,1)
     label(41,105,subtitle,12,grey)
     line((40,123),(555,123))
@@ -1034,7 +1034,23 @@ code(287, ['前帧贡献 = 0.268273       后帧贡献 = 0.607429       偏置 b
 paragraph(404, '固定这两个输入块，依次换用 8 套参数。下表横向列出输出通道，负值经过 ReLU 后变为零。数值保留六位小数。')
 table(454, [103, 103, 103, 103, 103], [('输出通道', '0', '1', '2', '3'), ('加偏置后 Z', '0.875702', '-0.512998', '-0.049057', '-0.474747'), ('激活后 A', '0.875702', '0.000000', '0.000000', '0.000000'), ('输出通道', '4', '5', '6', '7'), ('加偏置后 Z', '0.053678', '0.223159', '-0.105771', '-0.567880'), ('激活后 A', '0.053678', '0.223159', '0.000000', '0.000000')], 33)
 paragraph(700, '上表给出一个空间位置的 8 个标量。让窗口遍历全部 1 024 个位置，每个通道形成一张 32×32 特征图。至此，Conv1 + ReLU 的正向计算完成，输出 A 的形状为 8×32×32。')
-assert len(doc)==61
+from flow_atlas import plates
+for title,sub,ops in plates():
+    lesson(title,sub)
+    for kind,x,y,*q in ops:
+        if kind=="text":
+            txt,size,c,b=q
+            label(x,y,txt,size,rgb(c),b,True)
+        elif kind=="rect":
+            w,h,c=q
+            box(x,y,w,h,rgb(c))
+        elif kind=="line":
+            u,v,c,w=q
+            line((x,y),(u,v),rgb(c),w)
+        else:
+            r,c=q
+            dot((x,y),rgb(c),r)
+assert len(doc)==65
 page=doc[1]
 toc=[[1,"封面",1],[1,"目录",2]]
 for k,title in enumerate(titles,1):
@@ -1050,6 +1066,8 @@ for k,title in enumerate(titles,1):
             left=40+103*j
             label(left,766,f"{dest}   {caption}",10,ink)
             page.insert_link({"kind":pdf.LINK_GOTO,"from":pdf.Rect(left,748,left+102,775),"page":dest-1})
+        label(40,786,"62–65    网络结构图集    /    分层总图、输入通道、卷积核切片、输出神经元与全连接层",10,teal,1)
+        page.insert_link({"kind":pdf.LINK_GOTO,"from":pdf.Rect(40,776,555,793),"page":61})
         toc.append([1,"第 7 章   "+title,47])
         toc.extend([2,name,n] for name,n in items)
         continue
